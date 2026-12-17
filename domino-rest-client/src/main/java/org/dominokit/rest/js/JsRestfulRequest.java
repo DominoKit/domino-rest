@@ -19,7 +19,6 @@ import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.joining;
 
 import elemental2.core.ArrayBuffer;
-import elemental2.core.TypedArray;
 import elemental2.core.Uint8Array;
 import elemental2.dom.Blob;
 import elemental2.dom.BlobPropertyBag;
@@ -139,7 +138,7 @@ public class JsRestfulRequest extends BaseRestfulRequest {
     for (MultipartForm.FileMultipart fileMultipart : multipartForm.getFileMultiParts()) {
       ArrayBuffer arrayBuffer = new ArrayBuffer(fileMultipart.value().length);
       Uint8Array buffer = new Uint8Array(arrayBuffer);
-      buffer.set(TypedArray.SetArrayUnionType.of(fileMultipart.value()));
+      buffer.set(Uint8Array.SetArrayUnionType.of(fileMultipart.value()));
       BlobPropertyBag options = BlobPropertyBag.create();
       options.setType(fileMultipart.contentType());
       Blob blob =
