@@ -12,6 +12,10 @@
     <artifactId>domino-rest-processor</artifactId>
     <name>domino-rest-processor</name>
 
+    <properties>
+        <jersey.version>3.1.11</jersey.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.dominokit</groupId>
@@ -66,26 +70,26 @@
         <dependency>
             <groupId>org.glassfish.jersey.core</groupId>
             <artifactId>jersey-server</artifactId>
-            <version>3.0.4</version>
+            <version>${jersey.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.glassfish.jersey.containers</groupId>
             <artifactId>jersey-container-jdk-http</artifactId>
-            <version>3.0.4</version>
+            <version>${jersey.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.glassfish.jersey.inject</groupId>
             <artifactId>jersey-hk2</artifactId>
-            <version>3.0.4</version>
+            <version>${jersey.version}</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
             <groupId>org.glassfish.jersey.media</groupId>
             <artifactId>jersey-media-json-jackson</artifactId>
-            <version>3.0.4</version>
+            <version>${jersey.version}</version>
             <scope>test</scope> <!-- or compile, depending on your setup -->
         </dependency>
 

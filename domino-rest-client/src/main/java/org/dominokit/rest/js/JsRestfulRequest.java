@@ -16,7 +16,6 @@
 package org.dominokit.rest.js;
 
 import static java.util.Objects.nonNull;
-import static java.util.stream.Collectors.joining;
 
 import elemental2.core.ArrayBuffer;
 import elemental2.core.TypedArray;
@@ -28,9 +27,12 @@ import elemental2.dom.XMLHttpRequest;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import jsinterop.annotations.JsMethod;
+import jsinterop.annotations.JsPackage;
 import org.dominokit.rest.shared.BaseRestfulRequest;
 import org.dominokit.rest.shared.MultipartForm;
 import org.dominokit.rest.shared.RestfulRequest;
+import org.dominokit.rest.shared.UrlEncodedForm;
 import org.dominokit.rest.shared.request.RequestTimeoutException;
 import org.gwtproject.timer.client.Timer;
 
@@ -102,12 +104,43 @@ public class JsRestfulRequest extends BaseRestfulRequest {
   /** {@inheritDoc} */
   @Override
   public void sendForm(Map<String, String> formData) {
-    setContentType("application/x-www-form-urlencoded");
-    send(
-        formData.entrySet().stream()
-            .map(e -> e.getKey() + "=" + e.getValue())
-            .collect(joining("&")));
+    sendUrlEncodedForm(UrlEncodedForm.fromMap(formData));
   }
+
+  @Override
+  public void sendUrlEncodedForm(UrlEncodedForm form) {
+    setContentType("application/x-www-form-urlencoded");
+    send(encodeForm(form));
+  }
+
+  static String encodeForm(UrlEncodedForm form) {
+    StringBuilder body = new StringBuilder();
+    if (nonNull(form)) {
+      for (UrlEncodedForm.Field field : form.getFields()) {
+        if (body.length() > 0) {
+          body.append('&');
+        }
+        body.append(encodeFormComponent(field.name()));
+        body.append('=');
+        body.append(encodeFormComponent(field.value()));
+      }
+    }
+    return body.toString();
+  }
+
+  /** Encodes one component using the application/x-www-form-urlencoded character set. */
+  private static String encodeFormComponent(String value) {
+    return encodeURIComponent(value)
+        .replace("%20", "+")
+        .replace("!", "%21")
+        .replace("'", "%27")
+        .replace("(", "%28")
+        .replace(")", "%29")
+        .replace("~", "%7E");
+  }
+
+  @JsMethod(namespace = JsPackage.GLOBAL, name = "encodeURIComponent")
+  private static native String encodeURIComponent(String value);
 
   /** {@inheritDoc} */
   @Override
@@ -191,7 +224,8 @@ public class JsRestfulRequest extends BaseRestfulRequest {
     return this;
   }
 
-  private void setContentType(String contentType) {
+  void setContentType(String contentType) {
+    headers.keySet().removeIf(CONTENT_TYPE::equalsIgnoreCase);
     headers.put(CONTENT_TYPE, contentType);
   }
 

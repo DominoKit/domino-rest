@@ -189,6 +189,19 @@ public interface RestfulRequest {
   void sendForm(Map<String, String> formData);
 
   /**
+   * Sends a request body with content type {@code application/x-www-form-urlencoded}. Repeated
+   * names are preserved. Implementations that support generated URL-encoded form requests should
+   * override this method.
+   *
+   * @param form the body of the request
+   * @throws UnsupportedOperationException if the implementation does not support URL-encoded forms
+   */
+  default void sendUrlEncodedForm(UrlEncodedForm form) {
+    throw new UnsupportedOperationException(
+        "This RestfulRequest implementation does not support URL-encoded forms");
+  }
+
+  /**
    * Sends the request with content type {@code application/json}
    *
    * @param json the body of the request

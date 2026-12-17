@@ -21,6 +21,7 @@ import junit.framework.TestSuite;
 import org.dominokit.rest.client.ServicePathGwtTest;
 import org.dominokit.rest.client.UrlFormatterGwtTest;
 import org.dominokit.rest.client.UrlSplitUtilGwtTest;
+import org.dominokit.rest.js.JsRestfulRequestGwtTest;
 
 public class DominoRestTestSuite extends GWTTestSuite {
   public static Test suite() {
@@ -28,6 +29,7 @@ public class DominoRestTestSuite extends GWTTestSuite {
     suite.addTestSuite(UrlSplitUtilGwtTest.class);
     suite.addTestSuite(UrlFormatterGwtTest.class);
     suite.addTestSuite(ServicePathGwtTest.class);
+    suite.addTestSuite(JsRestfulRequestGwtTest.class);
 
     return suite;
   }
