@@ -18,11 +18,19 @@ package org.dominokit.rest.processor;
 import dominojackson.shaded.org.dominokit.domino.apt.commons.AbstractProcessingStep;
 import dominojackson.shaded.org.dominokit.domino.apt.commons.ExceptionUtil;
 import dominojackson.shaded.org.dominokit.domino.apt.commons.StepBuilder;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.annotation.processing.ProcessingEnvironment;
+import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
+import javax.tools.Diagnostic;
 import org.dominokit.rest.shared.request.service.annotations.RequestFactory;
 import org.dominokit.rest.shared.request.service.annotations.ResourceList;
 
@@ -69,19 +77,95 @@ public class ResourceListProcessingStep extends AbstractProcessingStep {
   }
 
   private void generateFactory(Element resourceListElement) {
-    ResourceList resourceList = resourceListElement.getAnnotation(ResourceList.class);
-    Set<TypeMirror> resourceTypes =
-        new HashSet<>(
-            processorUtil.getClassArrayValueFromAnnotation(
-                resourceListElement, ResourceList.class, "value"));
+    AnnotationMirror resourceListAnnotation =
+        resourceListElement.getAnnotationMirrors().stream()
+            .filter(
+                annotationMirror ->
+                    types.isSameType(
+                        annotationMirror.getAnnotationType(),
+                        elements.getTypeElement(ResourceList.class.getCanonicalName()).asType()))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException("Missing @ResourceList annotation"));
+    Map<? extends ExecutableElement, ? extends AnnotationValue> annotationValues =
+        elements.getElementValuesWithDefaults(resourceListAnnotation);
+    String serviceRoot = "";
+    List<?> listedTypes = Collections.emptyList();
+    for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry :
+        annotationValues.entrySet()) {
+      String memberName = entry.getKey().getSimpleName().toString();
+      Object value = entry.getValue().getValue();
+      if ("serviceRoot".equals(memberName)) {
+        serviceRoot = (String) value;
+      }
+      if ("value".equals(memberName) && value instanceof List<?>) {
+        listedTypes = (List<?>) value;
+      }
+    }
+    String packageName = elements.getPackageOf(resourceListElement).getQualifiedName().toString();
+    Set<TypeMirror> processedTypes = new LinkedHashSet<>();
 
-    resourceTypes.forEach(
-        typeMirror -> {
-          Element element = types.asElement(typeMirror);
-          writeSource(
-              new RequestFactorySourceWriter(element, resourceList.serviceRoot(), processingEnv)
-                  .asTypeBuilder(),
-              elements.getPackageOf(resourceListElement).getQualifiedName().toString());
-        });
+    for (Object listedTypeValue : listedTypes) {
+      generateFactoryForType(
+          listedTypeValue,
+          resourceListElement,
+          resourceListAnnotation,
+          serviceRoot,
+          packageName,
+          processedTypes);
+    }
+  }
+
+  private void generateFactoryForType(
+      Object listedTypeValue,
+      Element resourceListElement,
+      AnnotationMirror resourceListAnnotation,
+      String serviceRoot,
+      String packageName,
+      Set<TypeMirror> processedTypes) {
+    Element resourceElement = null;
+    try {
+      TypeMirror resourceType = getResourceType(listedTypeValue);
+      if (resourceType == null || resourceType.getKind() == TypeKind.ERROR) {
+        reportUnresolvedType(resourceListElement, resourceListAnnotation, resourceType);
+        return;
+      }
+      if (!processedTypes.add(resourceType)) {
+        return;
+      }
+      resourceElement = types.asElement(resourceType);
+      if (resourceElement == null) {
+        reportUnresolvedType(resourceListElement, resourceListAnnotation, resourceType);
+        return;
+      }
+
+      writeSource(
+          new RequestFactorySourceWriter(resourceElement, serviceRoot, processingEnv)
+              .asTypeBuilder(),
+          packageName);
+    } catch (Exception e) {
+      Element diagnosticElement = resourceElement == null ? resourceListElement : resourceElement;
+      ExceptionUtil.messageStackTrace(messager, e, diagnosticElement);
+    }
+  }
+
+  private TypeMirror getResourceType(Object listedTypeValue) {
+    if (!(listedTypeValue instanceof AnnotationValue)) {
+      return null;
+    }
+    Object value = ((AnnotationValue) listedTypeValue).getValue();
+    return value instanceof TypeMirror ? (TypeMirror) value : null;
+  }
+
+  private void reportUnresolvedType(
+      Element resourceListElement,
+      AnnotationMirror resourceListAnnotation,
+      TypeMirror resourceType) {
+    String typeName = resourceType == null ? "<error>" : resourceType.toString();
+    String message =
+        "<error>".equals(typeName)
+            ? "Cannot generate factory for an unresolved type in @ResourceList"
+            : "Cannot generate factory for unresolved type " + typeName;
+    messager.printMessage(
+        Diagnostic.Kind.ERROR, message, resourceListElement, resourceListAnnotation);
   }
 }
