@@ -20,6 +20,7 @@ Domino-rest generates REST clients from JAX-RS interfaces. The same generated cl
 ## Modules
 
 - `domino-rest-client`: browser/GWT/J2CL runtime implementation.
+- `domino-rest-teavm`: optional browser runtime for TeaVM JavaScript and Wasm GC builds.
 - `domino-rest-jvm`: JVM runtime implementation.
 - `domino-rest-shared`: shared request model, annotations, and utilities.
 - `domino-rest-processor`: annotation processor that generates request factories.
@@ -296,6 +297,19 @@ For `Date` parameters on `@QueryParam`, `@PathParam`, or `@HeaderParam`, use `@D
 ```bash
 mvn -DskipTests install
 ```
+
+## TeaVM
+
+TeaVM applications use the separate `domino-rest-teavm` runtime. It uses the browser's `XMLHttpRequest` API, so requests follow browser CORS and credential rules. Keep the existing GWT/J2CL and JVM runtime dependencies for those targets; TeaVM support is an additional runtime choice.
+
+Install the adapter and its dependencies, then initialize it at application startup:
+
+```java
+TeaVMJackson.install(); // when using domino-jackson's TeaVM adapter
+TeaVMRest.initDefaults().setDefaultServiceRoot("https://api.example.com");
+```
+
+The adapter source targets Java 11. Its TeaVM browser tests require JDK 17 or later and run in Chrome for both JavaScript and Wasm GC. The standalone generated-client example is in [`examples/teavm-sample`](examples/teavm-sample/README.md).
 
 ## More documentation
 

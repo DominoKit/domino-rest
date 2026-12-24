@@ -57,6 +57,7 @@
         <module>domino-rest-client</module>
         <module>domino-rest-jvm</module>
         <module>domino-rest-jaxrs</module>
+        <module>domino-rest-teavm</module>
 	</modules>
 
     <properties>
