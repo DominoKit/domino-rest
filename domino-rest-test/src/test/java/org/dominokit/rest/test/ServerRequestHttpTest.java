@@ -249,6 +249,16 @@ class ServerRequestHttpTest {
   }
 
   @Test
+  void null_path_parameter_fails_the_request_instead_of_dropping_the_segment() throws Exception {
+    EchoGet req = new EchoGet("http://localhost:" + port);
+    req.setPath("/echo/{id}/items");
+    ParameterSetter.setPathParameter(req, "id", () -> null);
+
+    var result = run(req);
+    assertTrue(result.error instanceof PathParameterMissingException, String.valueOf(result));
+  }
+
+  @Test
   void response_reader_error_fails_the_request() throws Exception {
     EchoGet req = new EchoGet("http://localhost:" + port);
     req.setResponseReader(

@@ -100,6 +100,30 @@ public class UrlFormatterTests {
   }
 
   @Test
+  public void empty_path_param_throws_instead_of_dropping_the_segment() {
+    pathParams.put("id", "");
+    assertThatThrownBy(() -> formatterMulti.formatUrl("/orders/{id}/items"))
+        .isInstanceOf(PathParameterMissingException.class)
+        .hasMessageContaining("{id}")
+        .hasMessageContaining("empty value");
+    assertThatThrownBy(() -> formatterMulti.formatUrl("/orders/:id/items"))
+        .isInstanceOf(PathParameterMissingException.class)
+        .hasMessageContaining(":id");
+  }
+
+  @Test
+  public void empty_path_param_is_allowed_when_its_regex_matches_empty() {
+    pathParams.put("rest", "");
+    assertThat(formatterMulti.formatUrl("/files/{rest:.*}")).isEqualTo("/files");
+  }
+
+  @Test
+  public void empty_values_are_still_allowed_outside_the_path() {
+    queryParams.put("q", "");
+    assertThat(formatterMulti.formatUrl("/search?q={q}")).isEqualTo("/search?q=");
+  }
+
+  @Test
   public void leading_slash_preserved_no_double_slash() {
     pathParams.put("id", "42");
     assertThat(formatterMulti.formatUrl("/users/{id}")).isEqualTo("/users/42");
