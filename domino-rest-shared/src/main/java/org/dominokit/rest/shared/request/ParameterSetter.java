@@ -47,18 +47,20 @@ public class ParameterSetter {
 
   private static <T> void setParam(
       ServerRequest<?, ?> request, String name, Supplier<T> valueSupplier, String type) {
+    // values are inserted into the URL verbatim later on, so encode them here
+    String value = String.valueOf(valueSupplier.get());
     switch (type.toLowerCase()) {
       case "query":
-        request.addQueryParameter(name, String.valueOf(valueSupplier.get()));
+        request.addQueryParameter(name, UrlEncoding.encode(value));
         break;
       case "path":
-        request.setPathParameter(name, String.valueOf(valueSupplier.get()));
+        request.setPathParameter(name, UrlEncoding.encodePathSegment(value));
         break;
       case "matrix":
-        request.addMatrixParameter(name, String.valueOf(valueSupplier.get()));
+        request.addMatrixParameter(name, UrlEncoding.encode(value));
         break;
       default:
-        request.addQueryParameter(name, String.valueOf(valueSupplier.get()));
+        request.addQueryParameter(name, UrlEncoding.encode(value));
     }
   }
 
@@ -146,7 +148,8 @@ public class ParameterSetter {
    */
   public static <T> void setPathParameter(
       ServerRequest<?, ?> request, String name, Supplier<T> valueSupplier) {
-    request.setPathParameter(name, request.emptyOrStringValue(valueSupplier));
+    request.setPathParameter(
+        name, UrlEncoding.encodePathSegment(request.emptyOrStringValue(valueSupplier)));
   }
 
   /**
@@ -159,6 +162,7 @@ public class ParameterSetter {
    */
   public static void setPathParameter(
       ServerRequest<?, ?> request, String name, Supplier<Date> valueSupplier, String pattern) {
-    request.setPathParameter(name, request.formatDate(valueSupplier, pattern));
+    request.setPathParameter(
+        name, UrlEncoding.encodePathSegment(request.formatDate(valueSupplier, pattern)));
   }
 }

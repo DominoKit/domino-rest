@@ -860,15 +860,19 @@ public class RequestFactorySourceWriter extends AbstractSourceBuilder {
                   if (processorUtil.isAssignableFrom(field, Date.class)
                       && nonNull(field.getAnnotation(DateFormat.class))) {
                     codeBlock.addStatement(
-                        "instance.setPathParameter($S, instance.formatDate(() -> $L.$L, $S))",
+                        "instance.setPathParameter($S, $T.encodePathSegment(instance.formatDate(()"
+                            + " -> $L.$L, $S)))",
                         pathParam.value(),
+                        UrlEncoding.class,
                         getterPrefixLiteral,
                         fieldOrGetter(beanElement, field),
                         field.getAnnotation(DateFormat.class).value());
                   } else {
                     codeBlock.addStatement(
-                        "instance.setPathParameter($S, instance.emptyOrStringValue(() -> $L.$L))",
+                        "instance.setPathParameter($S,"
+                            + " $T.encodePathSegment(instance.emptyOrStringValue(() -> $L.$L)))",
                         pathParam.value(),
+                        UrlEncoding.class,
                         getterPrefixLiteral,
                         fieldOrGetter(beanElement, field));
                   }
@@ -879,15 +883,19 @@ public class RequestFactorySourceWriter extends AbstractSourceBuilder {
                   if (processorUtil.isAssignableFrom(field, Date.class)
                       && nonNull(field.getAnnotation(DateFormat.class))) {
                     codeBlock.addStatement(
-                        "instance.setQueryParameter($S, instance.formatDate(() -> $L.$L, $S))",
+                        "instance.setQueryParameter($S, $T.encode(instance.formatDate(() -> $L.$L,"
+                            + " $S)))",
                         pathParam.value(),
+                        UrlEncoding.class,
                         getterPrefixLiteral,
                         fieldOrGetter(beanElement, field),
                         field.getAnnotation(DateFormat.class).value());
                   } else {
                     codeBlock.addStatement(
-                        "instance.setQueryParameter($S, instance.emptyOrStringValue(() -> $L.$L))",
+                        "instance.setQueryParameter($S, $T.encode(instance.emptyOrStringValue(() ->"
+                            + " $L.$L)))",
                         pathParam.value(),
+                        UrlEncoding.class,
                         getterPrefixLiteral,
                         fieldOrGetter(beanElement, field));
                   }

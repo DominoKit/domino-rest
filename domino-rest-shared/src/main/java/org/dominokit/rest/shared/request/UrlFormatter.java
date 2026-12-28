@@ -41,8 +41,9 @@ import org.dominokit.rest.shared.request.exception.PathParameterMissingException
  *   {name:regex}  // 'regex' must fully match the value
  * </pre>
  *
- * <p>Missing values throw {@link PathParameterMissingException}. Regex mismatches throw {@link
- * IllegalArgumentException}. After replacements, the URL is normalized via {@link ServicePath}.
+ * <p>Missing values, and empty path values of expressions without a regex, throw {@link
+ * PathParameterMissingException}. Regex mismatches throw {@link IllegalArgumentException}. After
+ * replacements, the URL is normalized via {@link ServicePath}.
  *
  * <p>Notes:
  *
@@ -256,6 +257,10 @@ public class UrlFormatter {
         if (value == null) {
           throw new PathParameterMissingException(token + " (" + contextName + ")");
         }
+        if (expr.regex == null) {
+          // without a regex the value must not be empty, as in JAX-RS; {name:regex} decides itself
+          checkNotEmptyPathValue(token, value, contextName);
+        }
 
         if (expr.regex != null && validationMode != RegexValidationMode.IGNORE) {
           boolean ok;
@@ -320,6 +325,7 @@ public class UrlFormatter {
         if (value == null) {
           throw new PathParameterMissingException(token + " (" + contextName + ")");
         }
+        checkNotEmptyPathValue(token, value, contextName);
 
         // Colon-style never has a regex (ParsedExpression.regex will be null)
         out.append(value);
@@ -335,6 +341,16 @@ public class UrlFormatter {
     }
 
     return out.toString();
+  }
+
+  /**
+   * An empty path value drops its segment: {@code /orders/{id}/items} would turn into {@code
+   * /orders/items} and could reach another endpoint. Treat it as a missing parameter instead.
+   */
+  private static void checkNotEmptyPathValue(String token, String value, String contextName) {
+    if ("path".equals(contextName) && value.isEmpty()) {
+      throw new PathParameterMissingException(token + " (" + contextName + ", empty value)");
+    }
   }
 
   /**

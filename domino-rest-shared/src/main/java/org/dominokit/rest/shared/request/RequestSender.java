@@ -74,7 +74,13 @@ public class RequestSender<R, S> implements RequestRestSender<R, S> {
 
   private void onAfterInterception(ServerRequest<R, S> request, ServerRequestCallBack callBack) {
     final int[] retriesCounter = new int[] {0};
-    request.normalizeUrl();
+    try {
+      request.normalizeUrl();
+    } catch (RuntimeException e) {
+      // e.g. PathParameterMissingException: report it to the caller instead of losing it
+      fail(request, callBack, e);
+      return;
+    }
     RestfulRequest restfulRequest =
         RestfulRequest.request(request.getUrl(), request.getHttpMethod().toUpperCase());
     request.setHttpRequest(restfulRequest);
@@ -96,7 +102,7 @@ public class RequestSender<R, S> implements RequestRestSender<R, S> {
 
       setTimeout(request, restfulRequest);
       setWithCredentials(request, restfulRequest);
-      doSendRequest(request, restfulRequest);
+      doSendRequest(request, callBack, restfulRequest);
     }
   }
 
@@ -110,20 +116,35 @@ public class RequestSender<R, S> implements RequestRestSender<R, S> {
         && retriesCounter[0] < request.getMaxRetries()) {
       retriesCounter[0]++;
       LOGGER.info("Retrying request : " + retriesCounter[0]);
-      doSendRequest(request, restfulRequest);
+      doSendRequest(request, callBack, restfulRequest);
     } else {
-      FailedResponseBean failedResponse = new FailedResponseBean(throwable);
-      LOGGER.log(Level.SEVERE, "Failed to execute request : ", failedResponse.getThrowable());
-      onBeforeFailed(request, failedResponse);
-      callBack.onFailure(failedResponse);
+      fail(request, callBack, throwable);
     }
+  }
+
+  private void fail(ServerRequest<R, S> request, ServerRequestCallBack callBack, Throwable error) {
+    FailedResponseBean failedResponse = new FailedResponseBean(error);
+    LOGGER.log(Level.SEVERE, "Failed to execute request : ", failedResponse.getThrowable());
+    onBeforeFailed(request, failedResponse);
+    callBack.onFailure(failedResponse);
   }
 
   private void handleResponse(
       ServerRequest<R, S> request, ServerRequestCallBack callBack, Response response) {
     if (Arrays.stream(request.getSuccessCodes())
         .anyMatch(code -> code.equals(response.getStatusCode()))) {
-      S result = readResponse(request, response);
+      S result;
+      try {
+        result = readResponse(request, response);
+      } catch (RuntimeException e) {
+        // the response could not be read: fail the request, keeping status, body and headers
+        FailedResponseBean failedResponse = new FailedResponseBean(request, response);
+        failedResponse.setThrowable(e);
+        LOGGER.log(Level.SEVERE, "Failed to read response : ", e);
+        onBeforeFailed(request, failedResponse);
+        callBack.onFailure(failedResponse);
+        return;
+      }
       response.setBean(result);
       onBeforeSuccess(request, response);
       callBack.onSuccess(result);
@@ -174,7 +195,8 @@ public class RequestSender<R, S> implements RequestRestSender<R, S> {
     }
   }
 
-  private void doSendRequest(ServerRequest<R, S> request, RestfulRequest restfulRequest) {
+  private void doSendRequest(
+      ServerRequest<R, S> request, ServerRequestCallBack callBack, RestfulRequest restfulRequest) {
     if (SEND_BODY_METHODS.contains(request.getHttpMethod().toUpperCase())
         && !request.isVoidRequest()) {
       if (request.isMultipartForm()) {
@@ -182,7 +204,15 @@ public class RequestSender<R, S> implements RequestRestSender<R, S> {
       } else if (request.requestBean() instanceof UrlEncodedForm) {
         restfulRequest.sendUrlEncodedForm((UrlEncodedForm) request.requestBean());
       } else {
-        restfulRequest.send(request.getRequestWriter().write(request.requestBean()));
+        String body;
+        try {
+          body = request.getRequestWriter().write(request.requestBean());
+        } catch (RuntimeException e) {
+          // the request body could not be written: report it to the caller instead of losing it
+          fail(request, callBack, e);
+          return;
+        }
+        restfulRequest.send(body);
       }
     } else {
       restfulRequest.send();
