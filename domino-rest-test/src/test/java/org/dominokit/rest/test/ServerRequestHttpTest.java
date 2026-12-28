@@ -51,11 +51,13 @@ import org.dominokit.rest.shared.MultipartForm;
 import org.dominokit.rest.shared.Response;
 import org.dominokit.rest.shared.request.DominoRestContext;
 import org.dominokit.rest.shared.request.FailedResponseBean;
+import org.dominokit.rest.shared.request.ParameterSetter;
 import org.dominokit.rest.shared.request.RequestMeta;
 import org.dominokit.rest.shared.request.ResponseInterceptor;
 import org.dominokit.rest.shared.request.ServerRequest;
 import org.dominokit.rest.shared.request.StringReader;
 import org.dominokit.rest.shared.request.Success;
+import org.dominokit.rest.shared.request.exception.PathParameterMissingException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -207,6 +209,67 @@ class ServerRequestHttpTest {
 
     assertTrue(result.successBody.contains("\"Content-Type\":\"application/json\""));
     assertTrue(result.successBody.contains("\"body\":\"{\\\"name\\\":\\\"domino\\\"}\""));
+  }
+
+  @Test
+  void query_parameter_values_are_url_encoded() throws Exception {
+    EchoGet req = new EchoGet("http://localhost:" + port);
+    ParameterSetter.setParameter(req, "q", () -> "a&b+c d#е=%", "Query");
+    ParameterSetter.setCollectionParameter(req, "ids", () -> List.of("1", "x/y"), "Query");
+
+    var result = run(req);
+    assertNull(result.error);
+
+    String body = result.successBody;
+    assertTrue(body.contains("q=a%26b%2Bc%20d%23%D0%B5%3D%25"), body);
+    assertTrue(body.contains("ids=1&ids=x%2Fy"), body);
+  }
+
+  @Test
+  void path_parameter_values_are_url_encoded() throws Exception {
+    EchoGet req = new EchoGet("http://localhost:" + port);
+    req.setPath("/echo/{id}");
+    ParameterSetter.setPathParameter(req, "id", () -> "a/b?c;d е%#u+v@w");
+
+    var result = run(req);
+    assertNull(result.error);
+    // '+' and '@' are valid in a path segment and stay as they are
+    assertTrue(
+        result.successBody.contains("\"path\":\"/echo/a%2Fb%3Fc%3Bd%20%D0%B5%25%23u+v@w\""),
+        result.successBody);
+  }
+
+  @Test
+  void missing_path_parameter_fails_the_request() throws Exception {
+    EchoGet req = new EchoGet("http://localhost:" + port);
+    req.setPath("/echo/{id}");
+
+    var result = run(req);
+    assertTrue(result.error instanceof PathParameterMissingException, String.valueOf(result));
+  }
+
+  @Test
+  void response_reader_error_fails_the_request() throws Exception {
+    EchoGet req = new EchoGet("http://localhost:" + port);
+    req.setResponseReader(
+        response -> {
+          throw new IllegalStateException("cannot read");
+        });
+
+    var result = run(req);
+    assertTrue(result.error instanceof IllegalStateException, String.valueOf(result));
+  }
+
+  @Test
+  void request_writer_error_fails_the_request() throws Exception {
+    JsonPost req = new JsonPost("http://localhost:" + port);
+    req.setRequestWriter(
+        bean -> {
+          throw new IllegalStateException("cannot write");
+        });
+
+    var result = run(req);
+    assertTrue(result.error instanceof IllegalStateException, String.valueOf(result));
   }
 
   @Test
